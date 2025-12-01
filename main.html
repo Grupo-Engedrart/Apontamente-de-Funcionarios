@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apontamento Diário - Principal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: #F8F9FA;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        .header-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border: 1px solid #DEE2E6;
+        }
+        .obra-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border: 1px solid #DEE2E6;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .obra-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        .funcao-panel {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border: 1px solid #DEE2E6;
+        }
+        .btn-primary {
+            background: #6C757D;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            background: #495057;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(108, 117, 125, 0.3);
+        }
+        .btn-primary:disabled {
+            background: #DEE2E6;
+            color: #6C757D;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .btn-warning {
+            background: #FFC107;
+            color: #212529;
+            border: none;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-warning:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255, 193, 7, 0.3);
+        }
+        .btn-success {
+            background: #28A745;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-success:hover {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(40, 167, 69, 0.3);
+        }
+        .btn-success:disabled {
+            background: #DEE2E6;
+            color: #6C757D;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .warning-badge {
+            background: #FFC107;
+            color: #212529;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        .success-badge {
+            background: #28A745;
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        .date-input {
+            font-size: 1.25rem;
+            padding: 0.75rem 1rem;
+            border: 2px solid #DEE2E6;
+            border-radius: 12px;
+            background: white;
+        }
+        .date-input:focus {
+            border-color: #6C757D;
+            box-shadow: 0 0 0 3px rgba(108, 117, 125, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4">
+    <div class="header-card p-6 mb-6">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center">
+                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mr-4">
+                    <i class="fas fa-hard-hat text-xl text-gray-600"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Apontamento Diário</h1>
+                    <p class="text-gray-600">Controle de Mão de Obra</p>
+                </div>
+            </div>
+            <button onclick="logout()" class="text-gray-500 hover:text-gray-700 p-2">
+                <i class="fas fa-sign-out-alt text-xl"></i>
+            </button>
+        </div>
+        <div class="flex items-center space-x-4">
+            <label class="text-lg font-semibold text-gray-700">
+                <i class="fas fa-calendar-alt mr-2"></i>Data do Apontamento:
+            </label>
+            <input 
+                type="date" 
+                id="dataApontamento" 
+                class="date-input"
+                onchange="atualizarData()"
+            >
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <button id="btnCopiarUltimo" onclick="copiarUltimoApontamento()" class="btn-primary">
+            <i class="fas fa-copy mr-2"></i>
+            Copiar Último Apontamento
+        </button>
+        <button onclick="adicionarObra()" class="btn-primary">
+            <i class="fas fa-plus mr-2"></i>
+            Adicionar Atividade Diária
+        </button>
+        <button onclick="window.location.href='inatividades.html'" class="btn-warning">
+            <i class="fas fa-user-slash mr-2"></i>
+            Registrar Inatividades
+        </button>
+        <button id="btnRegistrarDia" onclick="registrarDia()" class="btn-success" disabled>
+            <i class="fas fa-check mr-2"></i>
+            Registrar Dia
+        </button>
+    </div>
+    
+    <div class="flex justify-end mb-6">
+        <button onclick="abrirModalFuncionarios()" class="text-gray-600 hover:text-gray-800 font-semibold">
+            <i class="fas fa-users-cog mr-2"></i>
+            Gerenciar Funcionários
+        </button>
+    </div>
+
+    <div class="mb-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">
+            <i class="fas fa-building mr-2"></i>Obras do Dia
+        </h2>
+        <div id="obrasContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            </div>
+        <div id="semObras" class="text-center py-12 text-gray-500 hidden">
+            <i class="fas fa-building text-4xl mb-4"></i>
+            <p class="text-lg">Nenhuma obra adicionada para este dia</p>
+            <p class="text-sm">Clique em "Adicionar Atividade Diária" para começar</p>
+        </div>
+    </div>
+
+    <div class="funcao-panel p-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">
+            <i class="fas fa-users mr-2"></i>Controle por Função
+        </h2>
+        <div id="funcoesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            </div>
+    </div>
+
+    <div id="modalConfirmacao" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-16 p-8 max-w-md w-full mx-4">
+            <h3 class="text-xl font-bold text-gray-800 mb-4">
+                <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                Confirmar Registro do Dia
+            </h3>
+            <div class="mb-6">
+                <p class="text-gray-700 mb-2">Data: <span id="confirmData" class="font-semibold"></span></p>
+                <p class="text-gray-700 mb-4">Dia da Semana: <span id="confirmDiaSemana" class="font-semibold"></span></p>
+                <label class="flex items-center">
+                    <input type="checkbox" id="checkFeriado" class="mr-2">
+                    <span class="text-gray-700">Marcar como Feriado</span>
+                </label>
+            </div>
+            <div class="flex space-x-4">
+                <button id="btnConfirmar" onclick="confirmarRegistro()" class="btn-success flex-1">
+                    <i class="fas fa-check mr-2"></i>Confirmar
+                </button>
+                <button id="btnCancelar" onclick="fecharModal()" class="btn-primary flex-1">
+                    <i class="fas fa-times mr-2"></i>Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Gerenciar Funcionários -->
+<div id="modalFuncionarios" class="fixed inset-0 bg-black bg-opacity-50 hidden justify-center items-start md:items-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white rounded-16 p-6 max-w-2xl w-full mx-0 sm:mx-4 max-h-[90vh] flex flex-col">
+        <h3 class="text-xl font-bold text-gray-800 mb-4">
+            <i class="fas fa-users text-gray-600 mr-2"></i>Gerenciar Funcionários
+        </h3>
+
+        <!-- Lista de Funcionários (rolagem própria, mais área em telas pequenas) -->
+        <div class="mb-4 max-h-[55vh] overflow-y-auto pr-1">
+            <ul id="listaFuncionarios" class="space-y-2">
+                <!-- preenchido via JS -->
+            </ul>
+        </div>
+
+        <!-- Formulário de adicionar/editar -->
+        <div class="border-t pt-4">
+            <h4 class="text-lg font-semibold text-gray-800 mb-2">Adicionar/Editar Funcionário</h4>
+            <form id="formFuncionario" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label for="nomeFuncionario" class="block text-sm font-semibold text-gray-700 mb-1">Nome</label>
+                    <input type="text" id="nomeFuncionario" class="date-input w-full" required>
+                </div>
+                <div>
+                    <label for="funcaoFuncionario" class="block text-sm font-semibold text-gray-700 mb-1">Função</label>
+                    <select id="funcaoFuncionario" class="date-input w-full" required>
+                        <option value="">Selecione</option>
+                    </select>
+                </div>
+
+                <!-- ID permanece oculto; usado apenas na edição pelo JS -->
+                <input type="hidden" id="idFuncionario">
+
+                <button type="submit" id="btnSalvarFuncionario" class="btn-primary w-full md:w-auto">
+                    <i class="fas fa-save mr-2"></i>Salvar
+                </button>
+            </form>
+        </div>
+
+        <div class="flex justify-end mt-4">
+            <button onclick="fecharModalFuncionarios()" class="btn-primary">
+                <i class="fas fa-times mr-2"></i>Fechar
+            </button>
+        </div>
+    </div>
+</div>
+
+    <script src="google-sheets.js"></script>
+    <script src="utils.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>

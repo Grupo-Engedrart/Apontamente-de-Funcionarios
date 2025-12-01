@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apontamento Diário - Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #F8F9FA 0%, #E9ECEF 100%);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        .login-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            border: 1px solid #DEE2E6;
+        }
+        .pin-input {
+            font-size: 2rem;
+            letter-spacing: 0.5rem;
+            text-align: center;
+            background: #F8F9FA;
+            border: 2px solid #DEE2E6;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        .pin-input:focus {
+            border-color: #6C757D;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(108, 117, 125, 0.1);
+        }
+        .btn-primary {
+            background: #6C757D;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 1rem 2rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            background: #495057;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(108, 117, 125, 0.3);
+        }
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        .error-message {
+            color: #DC3545;
+            font-weight: 500;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div class="login-card w-full max-w-md p-8">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-hard-hat text-3xl text-gray-600"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Apontamento Diário</h1>
+            <p class="text-gray-600 text-lg">Sistema de Controle de Mão de Obra</p>
+        </div>
+        <form id="loginForm" class="space-y-6">
+            <div>
+                <label for="pin" class="block text-lg font-semibold text-gray-700 mb-3">
+                    <i class="fas fa-lock mr-2"></i>Digite seu PIN de acesso
+                </label>
+                <input 
+                    type="password" 
+                    id="pin" 
+                    name="pin" 
+                    class="pin-input w-full h-16 px-4"
+                    placeholder="****"
+                    maxlength="4"
+                    pattern="[0-9]*"
+                    inputmode="numeric"
+                    required
+                >
+            </div>
+            <button type="submit" class="btn-primary w-full">
+                <i class="fas fa-sign-in-alt mr-2"></i>
+                Entrar
+            </button>
+            <div id="errorMessage" class="error-message text-center hidden">
+                <i class="fas fa-exclamation-triangle mr-2"></i>
+                PIN incorreto. Tente novamente.
+            </div>
+        </form>
+        <div class="mt-8 text-center text-gray-500">
+            <p class="text-sm">
+                <i class="fas fa-info-circle mr-1"></i>
+                Use o PIN universal fornecido pelo administrador
+            </p>
+        </div>
+    </div>
+    <script>
+        // PIN de acesso universal (configurável)
+        const PIN_UNIVERSAL = '7538';
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pinInput = document.getElementById('pin');
+            const errorMessage = document.getElementById('errorMessage');
+            const enteredPin = pinInput.value;
+            if (enteredPin === PIN_UNIVERSAL) {
+                // Armazena sessão e hora de login
+                localStorage.setItem('appSession', 'authenticated');
+                localStorage.setItem('loginTime', new Date().toISOString());
+                // Redireciona para tela principal
+                window.location.href = 'main.html';
+            } else {
+                // Mostrar mensagem de erro
+                errorMessage.classList.remove('hidden');
+                pinInput.classList.add('border-red-500');
+                pinInput.value = '';
+                pinInput.focus();
+                // Esconde mensagem de erro após 3 segundos
+                setTimeout(() => {
+                    errorMessage.classList.add('hidden');
+                    pinInput.classList.remove('border-red-500');
+                }, 3000);
+            }
+        });
+        // Limpa sessão ao carregar (para testes) e redireciona se já logado
+        window.addEventListener('load', function() {
+            // localStorage.removeItem('appSession'); // descomentar para exigir login sempre
+            if (localStorage.getItem('appSession') === 'authenticated') {
+                window.location.href = 'main.html';
+            }
+        });
+    </script>
+</body>
+</html>

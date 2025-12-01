@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apontamento Diário - Selecionar Obra</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        /* CSS Personalizado para complementar o Tailwind */
+        body { 
+            background: #F8F9FA; 
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; 
+        }
+        
+        /* Cards */
+        .header-card { 
+            background: white; 
+            border-radius: 16px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
+            border: 1px solid #DEE2E6; 
+        }
+        
+        .obra-card { 
+            background: white; 
+            border-radius: 16px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
+            border: 1px solid #DEE2E6; 
+            transition: all 0.3s ease; 
+            cursor: pointer; 
+            min-height: 200px; /* Garante altura uniforme */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        
+        .obra-card:hover { 
+            transform: translateY(-4px); 
+            box-shadow: 0 12px 30px rgba(0,0,0,0.15); 
+            border-color: #6C757D; 
+        }
+
+        /* Inputs e Botões */
+        .search-input { 
+            font-size: 1.1rem; 
+            padding: 1rem 1.5rem; 
+            border: 2px solid #DEE2E6; 
+            border-radius: 12px; 
+            background: white; 
+            transition: all 0.3s ease; 
+        }
+        
+        .search-input:focus { 
+            border-color: #6C757D; 
+            box-shadow: 0 0 0 3px rgba(108, 117, 125, 0.1); 
+            outline: none;
+        }
+        
+        .btn-back { 
+            background: #6C757D; 
+            color: white; 
+            border: none; 
+            border-radius: 12px; 
+            padding: 0.75rem 1.5rem; 
+            font-size: 1rem; 
+            font-weight: 600; 
+            cursor: pointer; 
+            transition: all 0.3s ease; 
+        }
+        
+        .btn-back:hover { 
+            background: #495057; 
+            transform: translateY(-2px); 
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4">
+
+    <div class="header-card p-6 mb-6">
+        <div class="flex items-center justify-between mb-4">
+            <button onclick="voltar()" class="btn-back">
+                <i class="fas fa-arrow-left mr-2"></i>
+                Voltar
+            </button>
+            <div class="text-center">
+                <h1 class="text-2xl font-bold text-gray-800">Selecionar Obra</h1>
+                <p class="text-gray-600">Escolha uma obra para iniciar o apontamento</p>
+            </div>
+            <div class="w-20"></div>
+        </div>
+        
+        <div class="relative">
+            <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg"></i>
+            <input 
+                type="text" 
+                id="searchInput" 
+                class="search-input w-full pl-12"
+                placeholder="Pesquisar por nome da obra, empresa ou AF..."
+                oninput="filtrarObras()"
+            >
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        </div>
+
+    <div id="loading" class="text-center py-12">
+        <i class="fas fa-spinner fa-spin text-4xl text-gray-400 mb-4"></i>
+        <p class="text-gray-600 text-lg">Carregando lista de obras...</p>
+    </div>
+
+    <div id="noResults" class="text-center py-12 hidden">
+        <i class="fas fa-search text-4xl text-gray-400 mb-4"></i>
+        <p class="text-gray-600 text-lg">Nenhuma obra encontrada</p>
+        <p class="text-gray-500">Tente buscar por outro termo</p>
+    </div>
+
+    <script src="google-sheets.js"></script>
+    <script src="utils.js"></script>
+    
+    <script>
+        // Configuração de acesso (Essencial para não depender do main.js)
+        const CONFIG = {
+            GOOGLE_SHEETS_ID: '1tCjG7pA-beaxcxWzQRXlZYlnJZyW07rR78k4T9XznaI',
+            GOOGLE_API_KEY: 'AIzaSyBSqsvHHCncbjgqOEDSHJCvxyS1XHQgrug'
+        };
+
+        let obrasList = [];
+        let obrasFiltradas = [];
+
+        // Função Principal de Carga
+        function carregarObras() {
+            const container = document.querySelector('.grid');
+            const loading = document.getElementById('loading');
+            
+            // Inicializa conexão passando as credenciais explicitamente
+            dataManager.initialize(CONFIG.GOOGLE_SHEETS_ID, CONFIG.GOOGLE_API_KEY)
+                .then(() => {
+                    obrasList = dataManager.getObras();
+                    obrasFiltradas = [...obrasList];
+                    
+                    loading.classList.add('hidden');
+                    renderObras(obrasList);
+                })
+                .catch(error => {
+                    loading.querySelector('p').textContent = 'Erro ao carregar obras. Verifique a conexão.';
+                    console.error('Erro detalhado:', error);
+                });
+        }
+
+        // Renderiza os cards na tela
+        function renderObras(obras) {
+            const container = document.querySelector('.grid');
+            const noResults = document.getElementById('noResults');
+
+            if (!obras || obras.length === 0) {
+                container.innerHTML = '';
+                noResults.classList.remove('hidden');
+                return;
+            }
+            
+            noResults.classList.add('hidden');
+            
+            container.innerHTML = obras.map(obra => `
+                <div class="obra-card p-6" onclick="selecionarObra('${obra.ID_Obra}')">
+                    <div>
+                        <div class="flex items-start justify-between mb-4">
+                            <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
+                                <i class="fas fa-building text-xl text-gray-600"></i>
+                            </div>
+                            <span class="text-xs font-bold text-gray-500 bg-gray-100 px-3 py-1 rounded-full uppercase tracking-wider">
+                                ${obra.AF || 'S/ AF'}
+                            </span>
+                        </div>
+                        <h3 class="text-xl font-bold text-gray-800 mb-2 leading-tight">${obra.Nome_Obra}</h3>
+                        <div class="flex items-center text-gray-600 mb-4">
+                            <i class="fas fa-industry mr-2"></i>
+                            <span class="text-sm font-medium">${obra.Empresa}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="border-t pt-4 mt-2">
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-gray-500">ID:</span>
+                            <span class="font-mono text-gray-700 font-bold">${obra.ID_Obra}</span>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <span class="text-blue-600 text-sm font-semibold hover:underline">
+                                Selecionar esta obra <i class="fas fa-chevron-right ml-1"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Filtro de Busca
+        function filtrarObras() {
+            const searchTerm = Utils.normalizarString(document.getElementById('searchInput').value);
+            
+            obrasFiltradas = obrasList.filter(obra =>
+                Utils.normalizarString(obra.Nome_Obra).includes(searchTerm) ||
+                Utils.normalizarString(obra.Empresa).includes(searchTerm) ||
+                (obra.AF && Utils.normalizarString(obra.AF).includes(searchTerm))
+            );
+            
+            renderObras(obrasFiltradas);
+        }
+
+        // Ação de Seleção (Lógica V2)
+        function selecionarObra(idObra) {
+    // Verificação de Segurança do Utils.js
+    if (typeof RascunhoManager === 'undefined') {
+        alert("Erro: O sistema auxiliar não carregou. Por favor, atualize a página.");
+        return;
+    }
+
+    // Sempre pega a data do storage OU a data de hoje
+    const dataAtual = localStorage.getItem('dataApontamento') || Utils.obterDataAtual();
+
+    // 🔹 NOVO: garante que essa data fique persistida para as próximas telas
+    localStorage.setItem('dataApontamento', dataAtual);
+
+    let rascunhoDia = RascunhoManager.carregarRascunho(dataAtual);
+
+    // Garante estrutura V2
+    if (!rascunhoDia.obras) rascunhoDia.obras = {};
+
+    // Inicializa a obra específica se não existir
+    if (!rascunhoDia.obras[idObra]) {
+        rascunhoDia.obras[idObra] = {
+            atividades: {
+                porFuncao: {}, // Alocação numérica
+                porNome: {}    // Alocação individual
+            },
+            inatividades: {}
+        };
+    }
+
+    // Salva e Redireciona
+    RascunhoManager.salvarRascunho(dataAtual, rascunhoDia);
+    localStorage.setItem('obraSelecionada', idObra);
+    
+    window.location.href = 'distribuicao.html';
+    }
+
+        function voltar() {
+            window.location.href = 'main.html';
+        }
+
+        // Inicia ao carregar a página
+        window.addEventListener('load', carregarObras);
+    </script>
+</body>
+</html>

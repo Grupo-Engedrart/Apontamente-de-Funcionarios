@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrar Inatividades</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #F8F9FA; font-family: 'Segoe UI', system-ui, sans-serif; }
+        .card { background: white; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #DEE2E6; }
+        .btn-primary { background: #6C757D; color: white; padding: 0.75rem 1.5rem; border-radius: 12px; font-weight: 600; transition: all 0.3s; }
+        .btn-primary:hover { background: #5a6268; transform: translateY(-1px); }
+        .btn-success { background: #28A745; color: white; padding: 0.75rem 1.5rem; border-radius: 12px; font-weight: 600; transition: all 0.3s; }
+        .btn-success:hover { background: #218838; transform: translateY(-1px); }
+        .toggle-checkbox:checked { right: 0; border-color: #68D391; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #68D391; }
+        
+        /* Estilos específicos para seleção */
+        .func-card { border: 2px solid transparent; transition: all 0.2s; }
+        .func-card.selected { border-color: #F59E0B; background-color: #FFFBEB; }
+        .func-card.disabled { opacity: 0.5; cursor: not-allowed; background-color: #F3F4F6; }
+    </style>
+</head>
+<body class="min-h-screen p-4 pb-24">
+
+    <div class="card p-4 mb-6 sticky top-0 z-20">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center">
+                <button onclick="window.location.href='main.html'" class="mr-4 text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-arrow-left text-xl"></i>
+                </button>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800">Inatividades</h1>
+                    <p class="text-sm text-gray-600" id="dataDisplay"></p>
+                </div>
+            </div>
+            <div class="flex items-center bg-gray-200 rounded-full p-1">
+                <button id="btnModoNome" onclick="setModo('nome')" class="px-4 py-1 rounded-full text-sm font-bold transition-all bg-white text-gray-800 shadow-sm">
+                    Por Nome
+                </button>
+                <button id="btnModoFuncao" onclick="setModo('funcao')" class="px-4 py-1 rounded-full text-sm font-bold transition-all text-gray-500">
+                    Por Função
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="containerPorNome" class="block">
+        <div class="mb-4 relative">
+            <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+            <input type="text" id="buscaFuncionario" onkeyup="filtrarFuncionarios()" placeholder="Buscar funcionário..." 
+                   class="w-full pl-10 pr-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-300">
+        </div>
+        <div id="listaFuncionarios" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            </div>
+    </div>
+
+    <div id="containerPorFuncao" class="hidden">
+        <div id="listaFuncoes" class="space-y-4">
+            </div>
+    </div>
+
+    <div class="fixed bottom-6 right-6 z-30">
+        <button onclick="salvarEVoltar()" class="btn-success shadow-lg flex items-center px-6 py-3">
+            <i class="fas fa-save mr-2"></i> Salvar e Voltar
+        </button>
+    </div>
+
+    <div id="modalMotivo" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm mx-4">
+            <h3 class="text-lg font-bold mb-4">Selecione o Motivo</h3>
+            <p id="modalFuncNome" class="text-gray-600 mb-4 text-sm"></p>
+            <div id="listaMotivosModal" class="space-y-2 mb-4">
+                </div>
+            <button onclick="fecharModalMotivo()" class="w-full btn-primary bg-gray-200 text-gray-800 hover:bg-gray-300">Cancelar</button>
+        </div>
+    </div>
+
+    <script src="google-sheets.js"></script>
+    <script src="utils.js"></script>
+    
+    <script>
+        // --- Configuração (Necessária para inicializar DataManager independente) ---
+        const CONFIG = {
+            GOOGLE_SHEETS_ID: '1tCjG7pA-beaxcxWzQRXlZYlnJZyW07rR78k4T9XznaI',
+            GOOGLE_API_KEY: 'AIzaSyBSqsvHHCncbjgqOEDSHJCvxyS1XHQgrug'
+        };
+
+        // --- Estado Local da Página ---
+        let estado = {
+            data: localStorage.getItem('dataApontamento'),
+            rascunho: {}, // Carregado via RascunhoManager
+            funcionarios: [],
+            funcoes: [],
+            inatividadesRef: [], // Lista de motivos (string)
+            modo: 'nome', // 'nome' ou 'funcao'
+            cacheSaldos: {} // Cache para validação rápida
+        };
+
+        const CONFIG_MOTIVOS_PADRAO = ['Falta', 'Atestado', 'Férias', 'Suspensão', 'Chuva', 'Folga', 'Demissão'];
+
+        // --- Inicialização ---
+        async function init() {
+         // Verifica sessão
+         const sessao = Utils.verificarSessao();
+         if (!sessao.valida) {
+         window.location.href = 'index.html';
+          return;
+         }
+
+    // Garante uma data válida (storage ou hoje) e persiste
+    if (!estado.data) {
+        estado.data = Utils.obterDataAtual();
+        localStorage.setItem('dataApontamento', estado.data);
+    }
+
+    document.getElementById('dataDisplay').innerText = Utils.formatarData(estado.data);
+
+            // CORREÇÃO: Passando ID e KEY para inicializar
+            await dataManager.initialize(CONFIG.GOOGLE_SHEETS_ID, CONFIG.GOOGLE_API_KEY);
+            
+            estado.funcionarios = dataManager.getFuncionarios();
+            estado.funcoes = dataManager.getFuncoes();
+            // Pega motivos do sheets ou usa padrão
+            const motivosSheet = dataManager.getInatividades();
+            // Se vier objeto do sheets {Motivo: "X"}, extrai apenas o texto
+            if (motivosSheet && motivosSheet.length > 0) {
+                 estado.inatividadesRef = motivosSheet.map(m => m.Motivo || m.motivo || Object.values(m)[0]);
+            } else {
+                 estado.inatividadesRef = CONFIG_MOTIVOS_PADRAO;
+            }
+
+            // Carrega Rascunho Atual
+            estado.rascunho = RascunhoManager.carregarRascunho(estado.data);
+
+            // Garante estrutura do rascunho
+            if (!estado.rascunho.inatividades) estado.rascunho.inatividades = { porFuncao: {}, porNome: {} };
+            if (!estado.rascunho.inatividades.porFuncao) estado.rascunho.inatividades.porFuncao = {};
+            if (!estado.rascunho.inatividades.porNome) estado.rascunho.inatividades.porNome = {};
+
+           calcularSaldosIniciais();
+
+           // Modo padrão "Por Nome" já renderizando todos os funcionários
+           setModo('nome');
+        }
+
+        // --- Lógica de Saldos ---
+        function calcularSaldosIniciais() {
+            // Calcula o saldo disponível para inatividade de cada função
+            // Saldo = Total - (Ativos em Obras + Inativos Já Registrados)
+            
+            estado.funcoes.forEach(f => {
+                const total = CalculosApontamento.calcularTotalFuncao(estado.funcionarios, f.Nome_Funcao);
+                // Quanto já foi gasto em ATIVIDADE (Obras) - isso é imutável nesta tela
+                const gastoObras = CalculosApontamento.calcularDistribuido(estado.rascunho, f.Nome_Funcao, 'atividade');
+                
+                estado.cacheSaldos[f.Nome_Funcao] = {
+                    total: total,
+                    gastoObras: gastoObras,
+                    disponivelGlobal: total - gastoObras
+                };
+            });
+        }
+
+        function getSaldoAtual(nomeFuncao) {
+            const dados = estado.cacheSaldos[nomeFuncao];
+            if (!dados) return 0;
+
+            // Para saber quanto SOBRA para alocar agora, precisamos subtrair o que já está em inatividade
+            const gastoInatividade = CalculosApontamento.calcularDistribuido(estado.rascunho, nomeFuncao, 'inatividade');
+            return dados.disponivelGlobal - gastoInatividade;
+        }
+
+        // --- Interface e Modos ---
+        function setModo(novoModo) {
+            estado.modo = novoModo;
+            
+            // Atualiza Botões
+            const btnNome = document.getElementById('btnModoNome');
+            const btnFuncao = document.getElementById('btnModoFuncao');
+            
+            if(novoModo === 'nome') {
+                btnNome.className = "px-4 py-1 rounded-full text-sm font-bold transition-all bg-white text-gray-800 shadow-sm";
+                btnFuncao.className = "px-4 py-1 rounded-full text-sm font-bold transition-all text-gray-500";
+                document.getElementById('containerPorNome').classList.remove('hidden');
+                document.getElementById('containerPorFuncao').classList.add('hidden');
+                renderFuncionarios();
+            } else {
+                btnNome.className = "px-4 py-1 rounded-full text-sm font-bold transition-all text-gray-500";
+                btnFuncao.className = "px-4 py-1 rounded-full text-sm font-bold transition-all bg-white text-gray-800 shadow-sm";
+                document.getElementById('containerPorNome').classList.add('hidden');
+                document.getElementById('containerPorFuncao').classList.remove('hidden');
+                renderPorFuncao();
+            }
+        }
+
+        // --- MODO: Por Nome ---
+        function renderFuncionarios() {
+            const container = document.getElementById('listaFuncionarios');
+            const termo = Utils.normalizarString(document.getElementById('buscaFuncionario').value);
+            
+            // Verifica quem já está trabalhando em obras (indisponível para inatividade)
+            const ocupadosEmObras = new Set();
+            if(estado.rascunho.obras) {
+                Object.values(estado.rascunho.obras).forEach(obra => {
+                    if(obra.atividades && obra.atividades.porNome) {
+                        Object.keys(obra.atividades.porNome).forEach(id => ocupadosEmObras.add(String(id)));
+                    }
+                });
+            }
+
+            container.innerHTML = estado.funcionarios
+                .filter(f => {
+                    const matchNome = Utils.normalizarString(f.Nome).includes(termo);
+                    const matchFunc = Utils.normalizarString(f.Funcao).includes(termo);
+                    return matchNome || matchFunc;
+                })
+                .sort((a,b) => a.Nome.localeCompare(b.Nome))
+                .map(f => {
+                    const id = String(f.ID_Funcionario);
+                    const isOcupadoObra = ocupadosEmObras.has(id);
+                    // Verifica se já está nesta lista de inativos
+                    const inativoAtual = estado.rascunho.inatividades.porNome[id];
+                    
+                    let statusClass = "bg-white border-gray-200";
+                    let statusText = "";
+                    let clickAction = `abrirModalMotivo('${id}', '${f.Nome}', '${f.Funcao}')`;
+
+                    if (isOcupadoObra) {
+                        statusClass = "disabled border-gray-100";
+                        statusText = `<span class="text-xs text-blue-500 font-bold">Em Obra</span>`;
+                        clickAction = ""; // Não clica
+                    } else if (inativoAtual) {
+                        statusClass = "selected border-orange-400 bg-orange-50";
+                        statusText = `<span class="text-xs text-orange-600 font-bold">${inativoAtual.motivo}</span>`;
+                    }
+
+                    return `
+                    <div class="card p-3 flex justify-between items-center cursor-pointer ${statusClass}" 
+                         onclick="${clickAction}">
+                        <div>
+                            <div class="font-bold text-gray-800">${f.Nome}</div>
+                            <div class="text-sm text-gray-500">${f.Funcao}</div>
+                        </div>
+                        <div class="text-right">
+                            ${statusText}
+                        </div>
+                    </div>
+                    `;
+                }).join('');
+        }
+
+        function filtrarFuncionarios() {
+            renderFuncionarios();
+        }
+
+        // Modal Lógica
+        let funcSelecionado = null;
+        function abrirModalMotivo(id, nome, funcao) {
+            funcSelecionado = { id, nome, funcao };
+            document.getElementById('modalFuncNome').innerText = `${nome} (${funcao})`;
+            
+            // Lista motivos
+            const container = document.getElementById('listaMotivosModal');
+            container.innerHTML = `<button onclick="selecionarMotivo(null)" class="w-full text-left p-3 rounded border border-gray-200 hover:bg-gray-50 text-red-500 font-semibold mb-2">Remover Inatividade</button>`;
+            
+            estado.inatividadesRef.forEach(m => {
+                container.innerHTML += `
+                    <button onclick="selecionarMotivo('${m}')" class="w-full text-left p-3 rounded border border-gray-200 hover:bg-gray-100 mb-2 font-medium">
+                        ${m}
+                    </button>
+                `;
+            });
+
+            document.getElementById('modalMotivo').classList.remove('hidden');
+            document.getElementById('modalMotivo').classList.add('flex');
+        }
+
+        function fecharModalMotivo() {
+            document.getElementById('modalMotivo').classList.add('hidden');
+            document.getElementById('modalMotivo').classList.remove('flex');
+            funcSelecionado = null;
+        }
+
+        function selecionarMotivo(motivo) {
+            if (!funcSelecionado) return;
+
+            // Validação de Saldo (apenas se estiver ADICIONANDO)
+            if (motivo) {
+                const jaEraInativo = !!estado.rascunho.inatividades.porNome[funcSelecionado.id];
+                
+                if (!jaEraInativo) {
+                    const saldo = getSaldoAtual(funcSelecionado.funcao);
+                    if (saldo <= 0) {
+                        alert(`Sem saldo de funcionários disponíveis para a função ${funcSelecionado.funcao}.`);
+                        return;
+                    }
+                }
+                
+                estado.rascunho.inatividades.porNome[funcSelecionado.id] = {
+                    motivo: motivo,
+                    funcao: funcSelecionado.funcao
+                };
+            } else {
+                delete estado.rascunho.inatividades.porNome[funcSelecionado.id];
+            }
+
+            fecharModalMotivo();
+            renderFuncionarios();
+        }
+
+        // --- MODO: Por Função ---
+        function renderPorFuncao() {
+            const container = document.getElementById('listaFuncoes');
+            
+            container.innerHTML = estado.funcoes.map(f => {
+                const nomeFuncao = f.Nome_Funcao;
+                const dadosSaldo = estado.cacheSaldos[nomeFuncao];
+                
+                let qtdPorNomeNestaTela = 0;
+                Object.values(estado.rascunho.inatividades.porNome).forEach(v => {
+                    if (v.funcao === nomeFuncao) qtdPorNomeNestaTela++;
+                });
+
+                // Max = Total - Obras - PorNome
+                const maximoPermitido = dadosSaldo.disponivelGlobal - qtdPorNomeNestaTela;
+                
+                const alocacoesAtuais = estado.rascunho.inatividades.porFuncao[nomeFuncao] || {};
+                
+                let totalDigitado = 0;
+                Object.values(alocacoesAtuais).forEach(v => totalDigitado += (v || 0));
+
+                return `
+                <div class="card p-4">
+                    <div class="flex justify-between items-center mb-4 border-b pb-2">
+                        <h3 class="font-bold text-lg">${nomeFuncao}</h3>
+                        <div class="text-sm">
+                            <span class="text-gray-500">Disponível:</span>
+                            <span class="font-bold text-gray-800 ${maximoPermitido < totalDigitado ? 'text-red-500' : ''}">${maximoPermitido - totalDigitado}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        ${estado.inatividadesRef.map(motivo => {
+                            const qtd = alocacoesAtuais[motivo] || 0;
+                            return `
+                                <div class="flex items-center justify-between">
+                                    <span class="text-gray-700">${motivo}</span>
+                                    <div class="flex items-center space-x-2">
+                                        <button onclick="alterarQtd('${nomeFuncao}', '${motivo}', -1)" class="w-8 h-8 bg-gray-100 rounded-full font-bold hover:bg-gray-200">-</button>
+                                        <span class="w-8 text-center font-bold">${qtd}</span>
+                                        <button onclick="alterarQtd('${nomeFuncao}', '${motivo}', 1)" class="w-8 h-8 bg-gray-100 rounded-full font-bold hover:bg-gray-200">+</button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function alterarQtd(funcao, motivo, delta) {
+            if (!estado.rascunho.inatividades.porFuncao[funcao]) {
+                estado.rascunho.inatividades.porFuncao[funcao] = {};
+            }
+            
+            const atual = estado.rascunho.inatividades.porFuncao[funcao][motivo] || 0;
+            const novo = atual + delta;
+            
+            if (novo < 0) return;
+
+            if (delta > 0) {
+                const dadosSaldo = estado.cacheSaldos[funcao];
+                let qtdPorNomeNestaTela = 0;
+                Object.values(estado.rascunho.inatividades.porNome).forEach(v => {
+                    if (v.funcao === funcao) qtdPorNomeNestaTela++;
+                });
+                
+                let totalNosInputs = 0;
+                Object.values(estado.rascunho.inatividades.porFuncao[funcao]).forEach(v => totalNosInputs += v);
+                
+                const totalFuturo = totalNosInputs + 1; 
+                const maximo = dadosSaldo.disponivelGlobal - qtdPorNomeNestaTela;
+
+                if (totalFuturo > maximo) {
+                    alert('Limite de funcionários disponíveis atingido para esta função.');
+                    return;
+                }
+            }
+
+            estado.rascunho.inatividades.porFuncao[funcao][motivo] = novo;
+            if (novo === 0) delete estado.rascunho.inatividades.porFuncao[funcao][motivo];
+            renderPorFuncao();
+        }
+
+        function salvarEVoltar() {
+            RascunhoManager.salvarRascunho(estado.data, estado.rascunho);
+            window.location.href = 'main.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
